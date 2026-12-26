@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+
+# Synopsis:
+# Build the program in a folder once, so bin/run-program.sh can run it any number of times.
+
+# Arguments:
+# $1: path to the folder that holds the program, with main.dart as its entry file
+
+# Output:
+# The compiler's output, error output and exit code.
+# The built program is left in the folder as `program.dill`.
+
+# Example:
+# ./bin/build-program.sh path/to/program/folder/
+
+if [ -z "$1" ]; then
+    echo "usage: ./bin/build-program.sh path/to/program/folder/" >&2
+    exit 1
+fi
+
+cd "$1" || exit 1
+
+# A kernel snapshot holds the compiled program, and making one doesn't run it.
+exec dart --snapshot-kind=kernel --snapshot=program.dill main.dart
