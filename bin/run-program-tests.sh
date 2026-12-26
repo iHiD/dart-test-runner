@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+
+# Synopsis:
+# Test bin/build-program.sh and bin/run-program.sh by building the programs in
+# program-tests/ and running them with a stand-in for the caller on the other
+# end of the two named pipes.
+
+# Output:
+# Outputs what differs from the expected calls, output and exit codes.
+
+# Example:
+# ./bin/run-program-tests.sh
+
+exit_code=0
+
+# Copies a program's folder to a place the build can write to, and builds it.
+# $1: program folder
+build_program() {
+    work_dir=$(mktemp -d)
+    cp -r "$1" "${work_dir}/program"
+    bin/build-program.sh "${work_dir}/program" > "${work_dir}/build-output" 2>&1
+    build_exit_code=$?
+}
+
+# Runs the built program, records each line it sends, and answers each one with the given reply.
+# $1: reply to each call
+run_program() {
+    run_dir=$(mktemp -d)
+    mkfifo "${run_dir}/calls" "${run_dir}/replies"
+    : > "${run_dir}/received"
+
+    INTEROP_CALLS="${run_dir}/calls" INTEROP_REPLIES="${run_dir}/replies" \
+        bin/run-program.sh "${work_dir}/program" > "${run_dir}/output" 2>&1 &
+    program=$!
+
+    # A program that never opens the pipes would leave these opens waiting, so they run in the background.
+    (
+        exec 3< "${run_dir}/calls" 4> "${run_dir}/replies"
+        while IFS= read -r call <&3; do
+            echo "${call}" >> "${run_dir}/received"
+            case "${call}" in
+                program_started*) printf 'ok\n' >&4 ;;
+                *) printf '%b\n' "$1" >&4 ;;
+            esac
+        done
+    ) &
+    caller=$!
+
+    wait "${program}"
+    program_exit_code=$?
+    kill "${caller}" 2> /dev/null
+    wait "${caller}" 2> /dev/null
+}
+
+check() {
+    if [ "$2" != "$3" ]; then
+        echo "$1: expected '$3', got '$2'"
+        exit_code=1
+    fi
+}
+
+echo "maze: one build, then three runs of it"
+build_program program-tests/maze
+check "maze: build exit code" "${build_exit_code}" 0
+check "maze: build output" "$(cat "${work_dir}/build-output")" ""
+# The runs below would fail if they built the program again.
+rm "${work_dir}/program/main.dart"
+
+echo "maze: comparing the calls to expected_calls.txt"
+run_program 'ok\ttrue'
+diff "${run_dir}/received" program-tests/maze/expected_calls.txt || exit_code=1
+check "maze: exit code" "${program_exit_code}" 0
+check "maze: output" "$(cat "${run_dir}/output")" "Finished"
+
+echo "maze: a failed call stops the program"
+run_program 'error\tYou walked into a wall'
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "program_started 0,move 4,"
+check "maze, failed call: exit code" "${program_exit_code}" 1
+
+echo "maze: a done reply ends the program"
+run_program 'done'
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "program_started 0,move 4,"
+check "maze, done: exit code" "${program_exit_code}" 0
+
+echo "does-not-compile: the compiler's error and exit code come back from the build"
+build_program program-tests/does-not-compile
+check "does-not-compile: build exit code" "${build_exit_code}" 254
+grep -q "^main.dart:2:" "${work_dir}/build-output" || {
+    echo "does-not-compile: the build's output has no compile error for line 2"
+    cat "${work_dir}/build-output"
+    exit_code=1
+}
+
+echo "does-not-compile: a program that wasn't built doesn't run"
+run_program 'ok'
+check "does-not-compile: exit code" "${program_exit_code}" 1
+grep -q "Run bin/build-program.sh first" "${run_dir}/output" || {
+    echo "does-not-compile: the output doesn't say that the program wasn't built"
+    exit_code=1
+}
+
+exit ${exit_code}
