@@ -38,6 +38,7 @@ run_program() {
         exec 3< "${run_dir}/calls" 4> "${run_dir}/replies"
         while IFS= read -r call <&3; do
             echo "${call}" >> "${run_dir}/received"
+            case "${call}" in @*) continue ;; esac
             case "${call}" in
                 program_started*) printf 'ok\n' >&4 ;;
                 *) printf '%b\n' "$1" >&4 ;;
@@ -74,12 +75,12 @@ check "maze: output" "$(cat "${run_dir}/output")" "Finished"
 
 echo "maze: a failed call stops the program"
 run_program 'error\tYou walked into a wall'
-check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "program_started 0,move 4,"
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout,program_started 0,move 4,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
 run_program 'done'
-check "maze, done: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "program_started 0,move 4,"
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout,program_started 0,move 4,"
 check "maze, done: exit code" "${program_exit_code}" 0
 
 echo "does-not-compile: the compiler's error and exit code come back from the build"
