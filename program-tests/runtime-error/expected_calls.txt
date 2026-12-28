@@ -1,0 +1,6 @@
+@launched	programs.stdout	programs.structured_errors
+program_started	0
+move	8
+@error_raised	runtime	4	RangeError	RangeError (length): Invalid value: Not in inclusive range 0..1: 5	file	main.dart	start_column	15	raw	Unhandled exception:\nRangeError (length): Invalid value: Not in inclusive range 0..1: 5\n#0      List.[] (dart:core-patch/growable_array.dart)\n#1      firstStep (main.dart:4:15)\n#2      main (main.dart:9:9)\n#3      _delayEntrypointInvocation.<anonymous closure> (dart:isolate-patch/isolate_patch.dart:313:19)\n#4      _RawReceivePort._handleMessage (dart:isolate-patch/isolate_patch.dart:192:12)
+@error_frame_added	4	main.dart	firstStep
+@error_frame_added	9	main.dart	
