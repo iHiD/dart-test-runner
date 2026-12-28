@@ -19,10 +19,24 @@ if [ -z "$1" ]; then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\tprograms.stdout\n' > "${INTEROP_CALLS}"
+    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' > "${INTEROP_CALLS}"
 fi
 
+bin_dir="$(cd "$(dirname "$0")" && pwd)"
+
 cd "$1" || exit 1
+
+# .trace holds a copy of the program in which main.dart has calls that send each
+# line it runs (see bin/trace_lines.dart). The build compiles that copy. If
+# main.dart can't be traced, or the copy doesn't compile, the build compiles
+# main.dart as it is, so a program that doesn't compile gives the compiler's own error.
+rm -rf .trace
+mkdir .trace
+cp ./*.dart "${bin_dir}/worlds_line_trace.dart" .trace/
+if dart "${bin_dir}/trace_lines.dart" main.dart > .trace/main.dart 2> /dev/null \
+    && dart --snapshot-kind=kernel --snapshot=program.dill .trace/main.dart > /dev/null 2>&1; then
+    exit 0
+fi
 
 # A kernel snapshot holds the compiled program, and making one doesn't run it.
 exec dart --snapshot-kind=kernel --snapshot=program.dill main.dart
