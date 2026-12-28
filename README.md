@@ -46,7 +46,18 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.stdout_per_line`, separated by tabs.
+
+Each print reaches the caller as `@stdout_written`, with the line of `main.dart` that printed it and the text, in order with the world's calls.
+The text goes to the calls pipe in place of the program's output.
+Each `print`, and each `write`, `writeln`, `writeAll`, `writeCharCode` or `add` on `stdout`, is one event.
+A print inside a function names the line in the function, and a print from another file names the line in `main.dart` that led there.
+
+The build writes `worlds_main.dart`, which runs `main.dart`'s `main` through `run` in `bin/worlds_stdout.dart`, and compiles it in place of `main.dart`.
+`run` catches `print` with a zone, and puts its own `stdout` in place with `IOOverrides`, and each reads the line from `StackTrace.current`.
+The build copies `bin/worlds_stdout.dart` into the program's folder.
+If `worlds_main.dart` doesn't compile, the build compiles `main.dart` as before, so a program that doesn't compile gives the compiler's own error.
+Output to `stderr` is left alone.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 

@@ -19,10 +19,22 @@ if [ -z "$1" ]; then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\tprograms.stdout\n' > "${INTEROP_CALLS}"
+    printf '@launched\tprograms.stdout\tprograms.stdout_per_line\n' > "${INTEROP_CALLS}"
 fi
 
+bin_dir="$(cd "$(dirname "$0")" && pwd)"
+
 cd "$1" || exit 1
+
+# worlds_main.dart runs main.dart's main with each print sent with its line (see
+# bin/worlds_stdout.dart), and the build compiles it. If it doesn't compile, the
+# build compiles main.dart as it is, so a program that doesn't compile gives the
+# compiler's own error.
+cp "${bin_dir}/worlds_stdout.dart" .
+printf "import 'main.dart' as program;\nimport 'worlds_stdout.dart';\n\nvoid main() => run(program.main);\n" > worlds_main.dart
+if dart --snapshot-kind=kernel --snapshot=program.dill worlds_main.dart > /dev/null 2>&1; then
+    exit 0
+fi
 
 # A kernel snapshot holds the compiled program, and making one doesn't run it.
 exec dart --snapshot-kind=kernel --snapshot=program.dill main.dart
