@@ -1,4 +1,4 @@
-@launched	programs.stdout	programs.executed_lines	programs.structured_errors
+@launched	programs.stdout	programs.executed_lines	programs.structured_errors	programs.stdout_per_line
 @line_started	7
 @line_started	8
 program_started	0
@@ -7,6 +7,6 @@ move	8
 @line_started	3
 @variable_changed	3	steps	[1, 2]
 @line_started	4
-@error_raised	runtime	4	RangeError	RangeError (length): Invalid value: Not in inclusive range 0..1: 5	file	main.dart	start_column	15	raw	Unhandled exception:\nRangeError (length): Invalid value: Not in inclusive range 0..1: 5\n#0      List.[] (dart:core-patch/growable_array.dart)\n#1      firstStep (main.dart:4:15)\n#2      main (main.dart:9:9)\n#3      _delayEntrypointInvocation.<anonymous closure> (dart:isolate-patch/isolate_patch.dart:313:19)\n#4      _RawReceivePort._handleMessage (dart:isolate-patch/isolate_patch.dart:192:12)
+@error_raised	runtime	4	RangeError	RangeError (length): Invalid value: Not in inclusive range 0..1: 5	file	main.dart	start_column	15	raw	Unhandled exception:\nRangeError (length): Invalid value: Not in inclusive range 0..1: 5\n#0      List.[] (dart:core-patch/growable_array.dart)\n#1      firstStep (main.dart:4:15)\n#2      main (main.dart:9:9)\n#3      run.start (worlds_stdout.dart:72:80)\n#4      _runZoned (dart:async/zone_api.dart:162:18)\n#5      runZoned (dart:async/zone_api.dart:91:10)\n#6      run.<anonymous closure> (worlds_stdout.dart:76:11)\n#7      _runZoned (dart:async/zone_api.dart:162:18)\n#8      runZoned (dart:async/zone_api.dart:91:10)\n#9      IOOverrides.runZoned (dart:io/overrides.dart:166:23)\n#10     run (worlds_stdout.dart:75:15)\n#11     main (worlds_main.dart:4:16)\n#12     _delayEntrypointInvocation.<anonymous closure> (dart:isolate-patch/isolate_patch.dart:313:19)\n#13     _RawReceivePort._handleMessage (dart:isolate-patch/isolate_patch.dart:192:12)
 @error_frame_added	4	main.dart	firstStep
 @error_frame_added	9	main.dart	

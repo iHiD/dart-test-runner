@@ -46,7 +46,7 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout`, `programs.executed_lines` and `programs.structured_errors`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout`, `programs.executed_lines`, `programs.structured_errors` and `programs.stdout_per_line`, separated by tabs.
 
 While the program runs, it sends each line of `main.dart` before the line runs, as `@line_started` and the line.
 A line starts at each statement in a block, and several statements on one line make one `@line_started`.
@@ -71,6 +71,18 @@ If the program stops with an exception that nothing catches, the VM prints it an
 The VM prints the exception's text and no class, so the type is the word that the text starts with when it is a class name, such as `RangeError` for "RangeError (length): ...", and empty for a text such as "Bad state: ...".
 When the program ran traced, `bin/runtime-error.awk` gives each place as it is in `main.dart`, with the column moved back by the calls the trace put in front of it, which `bin/trace_lines.dart` lists in `.trace/columns`.
 The interop layer's stop with `exit` sends no error.
+
+Each print reaches the caller as `@stdout_written`, with the line of `main.dart` that printed it and the text, in order with the world's calls.
+The text goes to the calls pipe in place of the program's output.
+Each `print`, and each `write`, `writeln`, `writeAll`, `writeCharCode` or `add` on `stdout`, is one event.
+A print inside a function names the line in the function, and a print from another file names the line in `main.dart` that led there.
+
+The build writes `worlds_main.dart`, which runs `main.dart`'s `main` through `run` in `bin/worlds_stdout.dart`, and compiles it in place of `main.dart`.
+`run` catches `print` with a zone, and puts its own `stdout` in place with `IOOverrides`, and each reads the line from `StackTrace.current`.
+The build copies `bin/worlds_stdout.dart` into the program's folder.
+When the build traces the program, it compiles `.trace/worlds_main.dart`, which runs the traced `main.dart`.
+If `worlds_main.dart` doesn't compile, the build compiles `main.dart` as before, so a program that doesn't compile gives the compiler's own error.
+Output to `stderr` is left alone.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
