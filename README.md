@@ -46,7 +46,20 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.executed_lines`, separated by tabs.
+
+While the program runs, it sends each line of `main.dart` before the line runs, as `@line_started` and the line.
+A line starts at each statement in a block, and several statements on one line make one `@line_started`.
+When a statement declares a local variable with a value, assigns to a variable, or adds or takes one with `++` or `--`, the program sends `@variable_changed`, the line, the name and the value as `toString` gives it, with a string in quotes, cut to 100 characters.
+Each time a function, a method or a loop's body starts, its line starts again, and its parameters and the loop's variables are sent against that line.
+After 10,000 lines the program sends `@lines_stopped` and the line, and carries on without being traced.
+
+The Dart VM has no hook that is called on each line, so the build rewrites the program.
+`bin/trace_lines.dart` parses `main.dart` with the `analyzer` package, which the image already has, and writes a copy to `.trace/main.dart` with calls to `bin/worlds_line_trace.dart` put in front of each statement, and after each statement that sets a variable.
+The calls go on the statements' own lines, so every line keeps its number.
+The build copies the program's other files and `bin/worlds_line_trace.dart` into `.trace`, and compiles `.trace/main.dart` into `program.dill`, so a stack trace names `.trace/main.dart` with the same lines.
+If `main.dart` can't be traced, or the copy doesn't compile, the build compiles `main.dart` as before, so a program that doesn't compile gives the compiler's own error.
+The Dockerfile compiles `bin/trace_lines.dart` into a native executable, `tracer/trace_lines`, which traces a short program in about 6 ms.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
