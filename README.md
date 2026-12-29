@@ -59,7 +59,7 @@ The Dart VM has no hook that is called on each line, so the build rewrites the p
 The calls go on the statements' own lines, so every line keeps its number.
 The build copies the program's other files and `bin/worlds_line_trace.dart` into `.trace`, and compiles `.trace/main.dart` into `program.dill`, so a stack trace names `.trace/main.dart` with the same lines.
 If `main.dart` can't be traced, or the copy doesn't compile, the build compiles `main.dart` as before, so a program that doesn't compile gives the compiler's own error.
-Running the analyzer adds about 5 seconds to the build.
+The Dockerfile compiles `bin/trace_lines.dart` into a native executable, `tracer/trace_lines`, which traces a short program in about 6 ms.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 

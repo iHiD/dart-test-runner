@@ -10,6 +10,12 @@ COPY bin/create-dart-snapshot.sh bin/create-dart-snapshot.sh
 COPY premade/ premade/
 RUN bin/create-dart-snapshot.sh
 
+# bin/build-program.sh runs the line tracer on every build. It uses the analyzer
+# package, and `dart bin/trace_lines.dart` would compile the analyzer from source
+# each time (about 16 s). A native executable compiled here starts at once.
+COPY bin/trace_lines.dart bin/trace_lines.dart
+RUN mkdir tracer && dart compile exe bin/trace_lines.dart -o tracer/trace_lines
+
 # `dart test` (JIT) only uses the dartdev / frontend_server / kernel-service snapshots.
 # Drop what it never needs: the other tool snapshots (dart2js, analysis server, web
 # dev compiler, wasm, bytecode, kernel worker, tooling daemon, debug service, runtime

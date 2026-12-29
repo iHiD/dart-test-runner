@@ -33,7 +33,7 @@ cd "$1" || exit 1
 rm -rf .trace
 mkdir .trace
 cp ./*.dart "${bin_dir}/worlds_line_trace.dart" .trace/
-if dart "${bin_dir}/trace_lines.dart" main.dart > .trace/main.dart 2> /dev/null \
+if "${bin_dir}/../tracer/trace_lines" main.dart > .trace/main.dart 2> /dev/null \
     && dart --snapshot-kind=kernel --snapshot=program.dill .trace/main.dart > /dev/null 2>&1; then
     exit 0
 fi
