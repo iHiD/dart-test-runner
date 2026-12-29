@@ -19,7 +19,7 @@ if [ -z "$1" ]; then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' > "${INTEROP_CALLS}"
+    printf '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\n' > "${INTEROP_CALLS}"
 fi
 
 bin_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -30,13 +30,23 @@ cd "$1" || exit 1
 # line it runs (see bin/trace_lines.dart). The build compiles that copy. If
 # main.dart can't be traced, or the copy doesn't compile, the build compiles
 # main.dart as it is, so a program that doesn't compile gives the compiler's own error.
+# .trace/columns says where the calls went, so bin/run-program.sh can give an
+# error's column in main.dart.
 rm -rf .trace
 mkdir .trace
 cp ./*.dart "${bin_dir}/worlds_line_trace.dart" .trace/
-if "${bin_dir}/../tracer/trace_lines" main.dart > .trace/main.dart 2> /dev/null \
+if "${bin_dir}/../tracer/trace_lines" main.dart .trace/columns > .trace/main.dart 2> /dev/null \
     && dart --snapshot-kind=kernel --snapshot=program.dill .trace/main.dart > /dev/null 2>&1; then
     exit 0
 fi
+rm -rf .trace
 
 # A kernel snapshot holds the compiled program, and making one doesn't run it.
-exec dart --snapshot-kind=kernel --snapshot=program.dill main.dart
+# If main.dart doesn't compile, the caller also gets each error as data, read from the compiler's output.
+output="$(dart --snapshot-kind=kernel --snapshot=program.dill main.dart 2>&1)"
+exit_code=$?
+[ -n "${output}" ] && printf '%s\n' "${output}"
+if [ "${exit_code}" -ne 0 ] && [ -n "${INTEROP_CALLS:-}" ]; then
+    printf '%s\n' "${output}" | awk -f "${bin_dir}/compile-error.awk" >> "${INTEROP_CALLS}"
+fi
+exit "${exit_code}"

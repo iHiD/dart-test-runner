@@ -25,8 +25,10 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' >&9
+    printf '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\n' >&9
 fi
+
+bin_dir="$(cd "$(dirname "$0")" && pwd)"
 
 cd "$1" || exit 1
 
@@ -35,4 +37,18 @@ if [ ! -f program.dill ]; then
     exit 1
 fi
 
-exec dart program.dill
+# If the program stops with an exception that nothing catches, the VM prints it
+# and exits with 255, and bin/runtime-error.awk sends it on the calls pipe as data
+# once the program has ended, after all its calls. If the build traced the
+# program, the awk script gives each place as it is in main.dart.
+errors="$(mktemp)"
+dart program.dill 2> "${errors}"
+exit_code=$?
+cat "${errors}" >&2
+if [ "${exit_code}" -eq 255 ] && [ -n "${INTEROP_CALLS:-}" ]; then
+    columns=""
+    [ -f .trace/columns ] && columns=.trace/columns
+    awk -v dir="$(pwd)" -v columns="${columns}" -f "${bin_dir}/runtime-error.awk" "${errors}" >&9
+fi
+rm "${errors}"
+exit "${exit_code}"

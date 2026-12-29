@@ -46,7 +46,7 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout`, `programs.executed_lines` and `programs.structured_errors`, separated by tabs.
 
 While the program runs, it sends each line of `main.dart` before the line runs, as `@line_started` and the line.
 A line starts at each statement in a block, and several statements on one line make one `@line_started`.
@@ -60,6 +60,17 @@ The calls go on the statements' own lines, so every line keeps its number.
 The build copies the program's other files and `bin/worlds_line_trace.dart` into `.trace`, and compiles `.trace/main.dart` into `program.dill`, so a stack trace names `.trace/main.dart` with the same lines.
 If `main.dart` can't be traced, or the copy doesn't compile, the build compiles `main.dart` as before, so a program that doesn't compile gives the compiler's own error.
 The Dockerfile compiles `bin/trace_lines.dart` into a native executable, `tracer/trace_lines`, which traces a short program in about 6 ms.
+
+If `main.dart` doesn't compile, the build also sends each error on the calls pipe as `@error_raised`, with the kind `compile`, the line, the message, and `file`, `start_column` and `raw`.
+`bin/compile-error.awk` reads them from the compiler's output, which is still printed as before.
+The compiler gives no class for an error, so the type is empty.
+
+If the program stops with an exception that nothing catches, the VM prints it and exits with 255.
+`bin/run-program.sh` then sends `@error_raised` with the kind `runtime`, then one `@error_frame_added` for each frame in `main.dart`, innermost first, with the function's name.
+`bin/runtime-error.awk` reads these from what the VM printed, which is still printed as before, though only once the program has ended.
+The VM prints the exception's text and no class, so the type is the word that the text starts with when it is a class name, such as `RangeError` for "RangeError (length): ...", and empty for a text such as "Bad state: ...".
+When the program ran traced, `bin/runtime-error.awk` gives each place as it is in `main.dart`, with the column moved back by the calls the trace put in front of it, which `bin/trace_lines.dart` lists in `.trace/columns`.
+The interop layer's stop with `exit` sends no error.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 

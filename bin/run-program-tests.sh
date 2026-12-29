@@ -77,12 +77,12 @@ check "maze: output" "$(cat "${run_dir}/output")" "Finished"
 
 echo "maze: a failed call stops the program"
 run_program 'error\tYou walked into a wall'
-check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout programs.executed_lines,@line_started 3,@line_started 4,program_started 0,move 4,"
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout programs.executed_lines programs.structured_errors,@line_started 3,@line_started 4,program_started 0,move 4,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
 run_program 'done'
-check "maze, done: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout programs.executed_lines,@line_started 3,@line_started 4,program_started 0,move 4,"
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${run_dir}/received")" "@launched programs.stdout programs.executed_lines programs.structured_errors,@line_started 3,@line_started 4,program_started 0,move 4,"
 check "maze, done: exit code" "${program_exit_code}" 0
 
 echo "lines: each line that runs, and each variable that a line sets"
@@ -103,6 +103,18 @@ run_program 'ok'
 check "long: last events" "$(tail -n 3 "${run_dir}/received" | tr '\n\t' ', ')" "@lines_stopped 5,program_started 0,move 6,"
 check "long: exit code" "${program_exit_code}" 0
 
+echo "runtime-error: the exception and the places in main.dart come back as data"
+build_program program-tests/runtime-error
+check "runtime-error: build exit code" "${build_exit_code}" 0
+rm "${work_dir}/program/main.dart"
+run_program 'ok'
+diff "${run_dir}/received" program-tests/runtime-error/expected_calls.txt || exit_code=1
+check "runtime-error: exit code" "${program_exit_code}" 255
+grep -q "^RangeError (length)" "${run_dir}/output" || {
+    echo "runtime-error: the output doesn't have the VM's error"
+    exit_code=1
+}
+
 echo "does-not-compile: the compiler's error and exit code come back from the build"
 build_program program-tests/does-not-compile
 check "does-not-compile: build exit code" "${build_exit_code}" 254
@@ -111,6 +123,10 @@ grep -q "^main.dart:2:" "${work_dir}/build-output" || {
     cat "${work_dir}/build-output"
     exit_code=1
 }
+
+echo "does-not-compile: the build also sends the error as data"
+INTEROP_CALLS="${work_dir}/build-calls" bin/build-program.sh "${work_dir}/program" > /dev/null 2>&1
+check "does-not-compile: error event" "$(sed -n 2p "${work_dir}/build-calls" | cut -f 1-3)" "$(printf '@error_raised\tcompile\t2')"
 
 echo "does-not-compile: a program that wasn't built doesn't run"
 run_program 'ok'

@@ -5,7 +5,14 @@
 // call in front of each statement, and one after each statement that sets a
 // variable. Nothing it puts in has a new line, so every line keeps its number.
 //
-// Usage: dart trace_lines.dart main.dart > traced/main.dart
+// Usage: dart trace_lines.dart main.dart [columns] > traced/main.dart
+//
+// The calls put in move the code after them along its line, so a column in the
+// traced copy is further right than in main.dart. If a second path is given,
+// this writes one line to it for each call put in: the line, the column in
+// main.dart where the call goes, and the call's length, separated by tabs, in
+// the order they appear. bin/runtime-error.awk uses it to give an error's
+// column in main.dart.
 import 'dart:io';
 
 import 'package:analyzer/dart/analysis/utilities.dart';
@@ -34,6 +41,15 @@ void main(List<String> args) {
   }
   traced.write(text);
   stdout.write(traced);
+
+  if (args.length > 1) {
+    final columns = StringBuffer();
+    for (final insertion in insertions.reversed) {
+      final location = result.lineInfo.getLocation(insertion.offset);
+      columns.writeln('${location.lineNumber}\t${location.columnNumber}\t${insertion.text.length}');
+    }
+    File(args[1]).writeAsStringSync(columns.toString());
+  }
 }
 
 class _Insertion {
